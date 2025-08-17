@@ -1,0 +1,261 @@
+---
+title: "Environmental Impact due to toxic air Pollution caused by Industries"
+author: "Gokul Thillainathan"
+output: word_document
+---
+
+## Introduction:
+
+Toxic air pollution is an important problem, leads to major environmental degradation and public health problems. Industrial emissions, like sulfur dioxide (SO2), nitrogen oxides (NOx), and volatile organic compounds (VOCs), exacerbate global warming, water contamination, and biodiversity loss. This document explores the environmental damage caused by toxic air pollution through data-driven analysis, providing actionable insights and recommendations.
+
+## Research Question:
+
+What is the environmental damage caused by toxic air pollution ?
+
+This research concentrates on industrial facilities' emissions, their spatial distribution, proximity to ecosystems, and contributions from different industries.
+
+Main focus:
+
+**Environmental Impact:**
+what is its implication on ecosystems, especially the soil and water bodies? 
+What consequences does it have in terms of lifespan from heavy metal emissions and deposition of particulate matter? 
+
+**Spatial Distribution: **
+Where are such high-risk industrial facilities located? Are they clustered in regions characterized by sensitive ecosystems or high population density? 
+
+**Contributing Factors: **
+Which industry contributes to most of the toxic emissions? 
+What influence from the facility design and stack parameters afflict on their levels of pollutants? 
+
+**Mitigation Opportunities: **
+Which design optimizations of regulation changes maybe applicable for reducing the emissions? 
+How would a data-driven insight actually prioritize those interventions? 
+
+## Rationale:
+
+The rationale for this research lies on the need to address environmental challenges caused by industrial air pollution. By analyzing the spatial and structural characteristics of industrial facilities the aim is to:
+- Identify high-risk facilities and regions.
+- Assess their impact on ecosystems, especially water bodies.
+- Provide insights to improve industrial designs and regulatory policies.
+
+## Data Presentation:
+
+This is dataset of Industries located in USA. The dataset comprises of 67 variables among those I filtered out the following 13 variables:
+
+**Facility attributes:** `facilitynumber`, `latitude`, `longitude`, `facilityname`, `city`, `state`.
+
+**Stack parameters:** `stackheight`, `stackvelocity`, `stackdiameter`, `stacktemperature`.
+
+**Pollutant attributes:** `chromhexpercent` (percentage of chromium hexavalent emissions).
+
+**Proximity to ecosystems:** `distancetoreach` (distance to nearest water body).
+
+**Industry classification:** `naicscode4digit`.
+
+NAICS - North American Industry Classification System (Dedicated codes for the industries). To check the code which insdustry it belongs to - [NAICS_Code](https://www.census.gov/naics/?input=&year=2012)
+
+The data was cleaned to handle missing values by imputing medians and filtered for relevant variables to ensure meaningful analysis.
+
+NOTE: The dataset along with the datadictionary is attached to the ZIP file which is submitted.
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+# Install required libraries
+required_packages <- c("ggplot2", "dplyr", "readr", "maps", "GGally")
+new_packages <- required_packages[!(required_packages %in% installed.packages()[,"Package"])]
+if(length(new_packages)) install.packages(new_packages)
+
+# Load libraries
+library(ggplot2)
+library(dplyr)
+library(readr)
+library(maps)
+library(GGally)
+```
+
+## Load and Prepare Dataset
+
+Before generating insights, clean and prepare the dataset to ensure data accuracy.
+
+
+Data Cleaning:
+
+Handle missing values (e.g., impute medians for stack height and chromium percentages).
+Remove irrelevant or redundant attributes.
+
+```{r load-data}
+#Note Change the path according to your system.
+data <- read.csv("C:/Users/Administrator/Desktop/SE61H_Gokul_Thillainathan_C00313519_Pollution_Visualization/Toxic_air.csv")
+
+filtered_data <- data %>%
+  select(
+    facilitynumber, latitude, longitude, facilityname, city, state,
+    stackheight, stackvelocity, stackdiameter, stacktemperature, chromhexpercent,
+    distancetoreach, naicscode4digit
+  ) %>%
+  mutate(
+    stackheight = ifelse(is.na(stackheight), median(stackheight, na.rm = TRUE), stackheight),
+    chromhexpercent = ifelse(is.na(chromhexpercent), median(chromhexpercent, na.rm = TRUE), chromhexpercent),
+    distancetoreach = ifelse(is.na(distancetoreach), median(distancetoreach, na.rm = TRUE), distancetoreach)
+  )
+```
+
+## Data Manipulation and Visualization
+
+Feature Engineering:
+
+Create new variables such as risk_category based on stack height and chromium emissions.
+Categorize facilities as "Danger," "High Chromium," or "Safe."
+
+---
+
+## Insight 1: Geographic Distribution of Facilities in Danger Zones
+
+Objective: Visualizing the geographic distribution of facilities in US and categorizing them by risk levels, whether it is safe or danger based on the stack height & chromhexpercent.
+
+```{r danger-zone-map}
+world_map <- map_data("world")
+
+filtered_data <- filtered_data %>%
+  mutate(
+    risk_category = case_when(
+      stackheight > 200 ~ "Danger",
+      chromhexpercent > 10 ~ "High Chromium",
+      TRUE ~ "Safe"
+    )
+  )
+
+ggplot() +
+  geom_polygon(data = world_map, aes(x = long, y = lat, group = group), fill = "lightgray", color = "white") +
+  geom_point(
+    data = filtered_data,
+    aes(x = longitude, y = latitude, color = risk_category),
+    alpha = 0.7, size = 2
+  ) +
+  scale_color_manual(values = c("Danger" = "red", "High Chromium" = "purple", "Safe" = "green")) +
+  labs(
+    title = "Geographic Distribution of Facilities",
+    x = "Longitude", y = "Latitude", color = "Risk Category"
+  ) +
+  theme_minimal()
+```
+
+---
+
+## Insight 2: Proximity to Water Bodies
+
+Objective: Analyzing whether facilities in danger zones are closer to water bodies.
+
+```{r water-proximity}
+ggplot(filtered_data, aes(x = distancetoreach, fill = risk_category)) +
+  geom_histogram(binwidth = 50, alpha = 0.7) +
+  labs(
+    title = "Proximity to Water Bodies Based on Risk Categories",
+    x = "Distance to Water (m)", y = "Count of Facilities",
+    fill = "Risk Category"
+  ) +
+  theme_minimal()
+```
+
+## Insight 3: Facility Risk Categorization
+
+Objective: Based on the stack height finding out the count of industries that are typical, min, max & danger.
+
+```{r categorization}
+filtered_data <- filtered_data %>%
+  mutate(
+    stackheight_category = case_when(
+      stackheight <= 10 ~ "Minimum",
+      stackheight <= 150 ~ "Typical",
+      stackheight <= 200 ~ "Maximum",
+      TRUE ~ "Danger"
+    )
+  )
+
+ggplot(filtered_data, aes(x = stackheight_category, fill = stackheight_category)) +
+  geom_bar() +
+  labs(title = "Facility Count by Stack Height Category", x = "Category", y = "Count") +
+  theme_minimal()
+```
+
+---
+
+## Insight 4: ChromHexPercent and StackHeight Correlation
+
+Objectvie:Examining whether taller stacks help disperse harmful chromium emissions.
+
+```{r stack-chrom-correlation}
+ggplot(filtered_data, aes(x = stackheight, y = chromhexpercent, color = risk_category)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "lm", se = FALSE, color = "blue") +
+  labs(
+    title = "Correlation Between StackHeight and Chromium Emissions",
+    x = "Stack Height (m)", y = "ChromHexPercent (%)",
+    color = "Risk Category"
+  ) +
+  theme_minimal()
+```
+
+---
+
+## Insight 5: Industry-Wise Contribution to High-Risk Facilities
+
+Objective: Identify which industries contribute the most to high-risk facilities.
+
+```{r industry-risk}
+industry_risk <- filtered_data %>%
+  group_by(naicscode4digit, risk_category) %>%
+  summarise(Count = n(), .groups = 'drop') %>%
+  filter(risk_category != "Safe")
+
+ggplot(industry_risk, aes(x = reorder(naicscode4digit, -Count), y = Count, fill = risk_category)) +
+  geom_bar(stat = "identity", position = "stack") +
+  coord_flip() +
+  labs(
+    title = "Industry Contribution to High-Risk Facilities",
+    x = "Industry (NAICS Code)", y = "Number of Facilities",
+    fill = "Risk Category"
+  ) +
+  theme_minimal()
+```
+
+---
+
+## Insight 6: Stack Parameters and Design Optimization
+
+Objective: Investigate relationships among stack parameters to suggest design changes that reduce risks.
+
+```{r stack-parameter-correlation}
+stack_params <- filtered_data %>%
+  select(stackheight, stackvelocity, stackdiameter, stacktemperature, chromhexpercent)
+
+ggpairs(stack_params) +
+  labs(title = "Correlation Between Stack Parameters")
+```
+
+---
+
+
+
+## Conclusion
+
+1. Geographic Risks: High-risk facilities are concentrated in specific regions, with many near sensitive ecosystems.
+
+2. Proximity Analysis: Facilities categorized as "Danger" or "High Chromium" are closer to water bodies, posing 
+significant environmental threats.
+
+3. Emission Correlation: Taller stacks reduce local chromium concentrations but may contribute to broader dispersal.
+
+4. Industry Analysis: Certain industries disproportionately contribute to high-risk facilities, requiring targeted interventions.
+
+The insights provide a comprehensive view of pollution risks and offers actionable recommendations for optimizing facility design to reduce emissions and improve environmental safety.
+
+## Reference
+
+Dataset Source – ProPublica Data Store
+
+Appannagari, R.R., 2017. Environmental pollution causes and consequences: a study. North Asian International Research Journal of Social Science & Humanities, 3(8), pp.151-161.
+
+Sell, N.J., 1992. Industrial pollution control: issues and techniques. John Wiley & Sons.
+
